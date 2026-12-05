@@ -105,6 +105,21 @@ Work on a branch and open a pull request so the others can try the change before
 - The site is public but carries `noindex` and a `robots.txt` that disallows crawling, so it does
   not appear in search results. It is a prototype, not a launch. Delete both to change that.
 
+## As a Mac app
+
+The same page runs as a Mac app, with no Xcode and no second codebase. It is published as a
+private Claude artifact; in the **Claude desktop app**, open it and choose **Install as app**
+from the artifact's menu. That gives a real app with its own window, Dock icon and menu bar:
+
+- **Your practice record is kept in a file** — `~/Documents/Spanish in the Present/progress.json`
+  — and not only in browser storage, which clearing site data wipes without warning. It is the
+  same format Export writes, so a phone can Import it. The app asks once before it touches any
+  files, and works without that permission if you say no.
+- **Cmd+P prints** the verb sheet. A web artifact cannot print at all.
+- **Cmd+1…6** jump between the six tabs.
+
+On GitHub Pages none of that code runs and the site behaves exactly as before.
+
 ## On a phone
 
 Open the site in Safari or Chrome and use **Share → Add to Home Screen**. It then runs full

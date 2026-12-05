@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spanish in the Present</title>
+<!-- Read by the Claude desktop app when this page is installed as an app. Inert everywhere
+     else, including on GitHub Pages. "full-access" is what lets the app keep the practice
+     record in a real file; see "Mac app" at the bottom of the script. -->
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access"]}</script>
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1d2a44">
@@ -1001,16 +1005,61 @@ const PROG_KEYS=["srs","best","days"];
 /* Both pages that can export own a different status line, and the Progress page owns neither
    when it is first rendered, so this never assumes an element is there. */
 function io(msg){for(const sel of ["#d-io","#pg-msg"]){const e=$(sel);if(e)e.textContent=msg}}
-function exportProgress(){
+/* The one shape a progress file has, whether it is written by Export or by the Mac app. */
+function progressPayload(){
   const out={app:"spanish-in-the-present",version:1,exported:new Date().toISOString(),data:{}};
   for(const k of PROG_KEYS)out.data[k]=store.get(k,null);
+  return out;
+}
+/* Merge, never replace: a file may come from a device that practised different items.
+   Per item the copy that has been seen more often wins. This is the only place that rule
+   lives, because Import and the Mac app's progress file must not drift apart. */
+function mergeProgress(pay){
+  const merged=Object.assign({},store.get("srs",{})); let moved=0,kept=0;
+  for(const [id,c] of Object.entries(pay.srs||{})){
+    if(!c||typeof c!=="object")continue;
+    const cur=merged[id];
+    if(!cur||(c.s||0)>(cur.s||0)){merged[id]=c;moved++}else kept++;
+  }
+  SRS=merged; store.set("srs",merged);
+  const days=[...new Set([...store.get("days",[]),...(Array.isArray(pay.days)?pay.days:[])])].sort();
+  store.set("days",days.slice(-400));
+  const best=store.get("best",{}), inb=pay.best||{};
+  for(const m of Object.keys(inb))if((inb[m]||0)>(best[m]||0))best[m]=inb[m];
+  store.set("best",best);
+  return {moved,kept};
+}
+/* Anything on screen that was drawn from the old records. */
+function refreshAfterMerge(){
+  renderStats(); idleScreen();
+  if($("#v-progress").classList.contains("on"))renderProgress();
+}
+/* Set from claude.use("downloads") when this page is running as a Claude artifact; null
+   everywhere else. See exportProgress. */
+let DOWNLOADS=null;
+function exportProgress(){
+  const out=progressPayload(), text=JSON.stringify(out,null,1);
+  const name=`spanish-progress-${ymd(new Date())}.json`;
+  const n=Object.keys(out.data.srs||{}).length;
+  /* Inside a Claude artifact the frame is never allowed to download: an <a download> there
+     silently does nothing at all, which is the worst possible failure for the one feature
+     that exists to get months of history out of a device. The downloads capability is the
+     mediated way, and on a phone it is the only way. Elsewhere the link is still right. */
+  if(DOWNLOADS){
+    io("Waiting for you to confirm the download…");
+    DOWNLOADS.save({filename:name,data:text}).then(
+      ()=>io(`Exported ${n} practised items. Keep the file somewhere safe.`),
+      e=>io(e&&e.code==="declined"?"Export cancelled; nothing was saved."
+                                  :"Export failed: "+((e&&e.message)||String(e))));
+    return;
+  }
   try{
     const a=document.createElement("a");
-    a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:"application/json"}));
-    a.download=`spanish-progress-${ymd(new Date())}.json`;
+    a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+    a.download=name;
     document.body.appendChild(a); a.click();
     setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
-    io(`Exported ${Object.keys(store.get("srs",{})).length} practised items. Keep the file somewhere safe.`);
+    io(`Exported ${n} practised items. Keep the file somewhere safe.`);
   }catch(e){ io("Export failed: "+e.message) }
 }
 function importProgress(file){
@@ -1019,21 +1068,9 @@ function importProgress(file){
     try{
       const d=JSON.parse(r.result), pay=(d&&d.data)?d.data:d;
       if(!pay||typeof pay!=="object")throw new Error("not a progress file");
-      /* Merge, never replace: the file may come from a device that practised different items. */
-      const merged=Object.assign({},store.get("srs",{})); let moved=0,kept=0;
-      for(const [id,c] of Object.entries(pay.srs||{})){
-        if(!c||typeof c!=="object")continue;
-        const cur=merged[id];
-        if(!cur||(c.s||0)>(cur.s||0)){merged[id]=c;moved++}else kept++;
-      }
-      SRS=merged; store.set("srs",merged);
-      const days=[...new Set([...store.get("days",[]),...(Array.isArray(pay.days)?pay.days:[])])].sort();
-      store.set("days",days.slice(-400));
-      const best=store.get("best",{}), inb=pay.best||{};
-      for(const m of Object.keys(inb))if((inb[m]||0)>(best[m]||0))best[m]=inb[m];
-      store.set("best",best);
-      io(`Imported: ${moved} items added or newer, ${kept} local items kept.`);
-      renderStats(); idleScreen(); if($("#v-progress").classList.contains("on"))renderProgress();
+      const r=mergeProgress(pay);
+      io(`Imported: ${r.moved} items added or newer, ${r.kept} local items kept.`);
+      refreshAfterMerge();
     }catch(e){ io("Couldn't read that file: "+e.message) }
   };
   r.onerror=()=>{io("Couldn't read that file.")};
@@ -1948,6 +1985,165 @@ fetch("verbs.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}
   const msg=`<p class="fb"><span class="no">The verb data didn't load (${esc(err.message)}).</span> Open this page from a web server or GitHub Pages rather than straight from a file.</p>`;
   $("#sheet").outerHTML=msg; $("#d-area").innerHTML=msg;
 });
+
+/* ---------- Mac app (installed from the Claude desktop app) ----------
+   The same page, installed as an app with its own window, Dock icon and menu bar. There is no
+   second codebase and no Xcode: `claude.use("desktop")` resolves an API only inside that
+   window, so everything below is inert on GitHub Pages, where `claude` does not exist, and in
+   an ordinary browser tab, where it resolves without `fs`.
+
+   What the app buys that the web page cannot have:
+   - The practice record in a REAL FILE (PROGRESS_PATH), not only in localStorage. localStorage
+     is per browser and is wiped, without warning, by anything that clears site data. Months of
+     SRS history is the one thing here that cannot be regenerated. The file is byte-identical in
+     shape to what Export writes, so it is also the backup and can be read by Import on a phone.
+   - Printing. An artifact frame refuses window.print entirely, so the landscape verb sheet is
+     only printable through desktop.window.print().
+
+   localStorage stays the synchronous path `store` is built on; the file is read once at
+   startup, merged in with mergeProgress (the same rule Import uses), and written back,
+   debounced, on every change after that. */
+const PROGRESS_DIR="~/Documents/Spanish in the Present";
+const PROGRESS_PATH=PROGRESS_DIR+"/progress.json";
+/* Fixed, because setOptions rebuilds the window and reloads the page whenever the options
+   differ from the ones it already has. A varying value here is an infinite reload. Default
+   title bar on purpose: a hidden one would need the page to declare its own drag region, and
+   the traffic lights would land on the tab strip. */
+const WINDOW_OPTS={width:1040,height:800,minWidth:380,minHeight:520};
+let DESKTOP=null, diskReady=false, diskTimer=null;
+
+/* One slim notice, used for both offers: install the app (outside it) and allow the file
+   (inside it). Built in JS and written with textContent — platform error strings are data. */
+function deskbar(msg,action){
+  let b=$("#deskbar");
+  if(!msg){if(b)b.remove();return}
+  if(!b){
+    b=document.createElement("div"); b.id="deskbar";
+    b.style.cssText="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 18px;"+
+      "padding:10px 14px;border:1px solid var(--rule);border-left:3px solid var(--ochre);"+
+      "background:var(--sheet);font:500 14.5px/1.45 var(--ui);color:var(--muted)";
+    const st=document.createElement("style");
+    st.textContent="@media print{#deskbar{display:none!important}}";
+    document.head.appendChild(st);
+    $("main").prepend(b);
+  }
+  b.textContent="";
+  b.appendChild(Object.assign(document.createElement("span"),{textContent:msg}));
+  if(action){
+    const btn=document.createElement("button");
+    btn.className="btn"; btn.type="button"; btn.textContent=action.label;
+    btn.onclick=action.act; b.appendChild(btn);
+  }
+}
+
+/* The same mark as tools/build_icons.py draws for the home-screen icons, in the same unit
+   coordinates, so the Dock icon and the phone icon are one design: ink field, paper page,
+   one ochre rule, two lines of text. Claude uses it as drawn and does not round the corners. */
+function appIcon(){
+  const S=256, c=document.createElement("canvas"); c.width=c.height=S;
+  const g=c.getContext("2d");
+  const shapes=[[0,0,1,1,"#1d2a44"],[.18,.13,.82,.87,"#f3f4f1"],[.26,.40,.74,.437,"#b8862b"],
+                [.26,.55,.66,.578,"#c9ccc4"],[.26,.65,.57,.678,"#c9ccc4"]];
+  for(const [x0,y0,x1,y1,col] of shapes){g.fillStyle=col;g.fillRect(x0*S,y0*S,(x1-x0)*S,(y1-y0)*S)}
+  return c.toDataURL("image/png");
+}
+
+function queueDiskWrite(){
+  if(!DESKTOP||!DESKTOP.fs||!diskReady)return;
+  clearTimeout(diskTimer); diskTimer=setTimeout(writeDisk,1200);
+}
+async function writeDisk(){
+  if(!DESKTOP||!DESKTOP.fs||!diskReady)return;
+  try{
+    await DESKTOP.fs.mkdir(PROGRESS_DIR,{recursive:true});
+    await DESKTOP.fs.writeFile(PROGRESS_PATH,JSON.stringify(progressPayload(),null,1),"utf8");
+  }catch(e){ deskbar("Couldn't write the progress file: "+e.message+" Progress is still being kept in this app's own storage.") }
+}
+async function readDisk(){
+  try{
+    if(await DESKTOP.fs.exists(PROGRESS_PATH)){
+      const raw=JSON.parse(await DESKTOP.fs.readFile(PROGRESS_PATH,"utf8"));
+      const pay=(raw&&raw.data)?raw.data:raw;
+      const r=mergeProgress(pay||{});
+      /* diskReady is still false here, so those store.set calls queued no write: the file is
+         merged in before anything can be written back over it. */
+      diskReady=true; await writeDisk(); refreshAfterMerge();
+      deskbar(r.moved?`Progress file read: ${r.moved} items taken from it, ${r.kept} already here. Saving to it from now on.`:"Progress is being saved to your progress file.");
+    }else{
+      diskReady=true; await writeDisk();
+      deskbar("Progress is being saved to ~/Documents/Spanish in the Present/progress.json.");
+    }
+  }catch(e){ deskbar("Couldn't read the progress file: "+e.message+" Nothing was overwritten.") }
+}
+/* Never ask for a permission bare on load: the dialog is refused while the window is hidden,
+   which it is during the install itself. Ask only from a press of this button. */
+async function askDisk(){
+  try{
+    const m=await DESKTOP.permissions.request(["full-access"]);
+    if(m["full-access"]!=="granted"){
+      deskbar("Not allowed, so progress stays in this app's own storage. Export on the drill page is still the way to get a copy out.");
+      return;
+    }
+  }catch(e){ deskbar("Couldn't ask for file access: "+e.message); return }
+  await readDisk();
+}
+async function initDesktop(){
+  if(typeof claude==="undefined"||!claude||typeof claude.use!=="function")return;
+  let d=null;
+  try{ d=await claude.use("desktop") }catch(e){ return }
+  if(!d)return;
+  DESKTOP=d;
+  if(!d.fs){                                    // not the app's window: offer to install it
+    let st="unavailable";
+    try{ st=await d.install.state() }catch(e){}
+    if(st==="available"){
+      deskbar("This can run as a Mac app, with its own window and your progress kept in a file.",
+        {label:"Install as app",act:()=>d.install.request().then(r=>{if(r==="cancelled")deskbar("")},()=>{})});
+    }else if(st==="installed"&&d.install.open){
+      deskbar("The Mac app is installed.",{label:"Open app",act:()=>d.install.open().catch(()=>{})});
+    }
+    return;
+  }
+  d.app.dock.setIcon(appIcon()).catch(()=>{});
+  d.window.setOptions(WINDOW_OPTS).catch(()=>{});
+  /* Printing and the tab shortcuts are the two things the window adds that the page cannot do
+     for itself. editMenu has to stay or Cmd+C and Cmd+V stop working. */
+  d.Menu.setApplicationMenu([
+    {label:"File",submenu:[
+      {label:"Print…",accelerator:"CmdOrCtrl+P",click:()=>d.window.print().catch(()=>{})},
+      {type:"separator"},
+      {label:"Show Progress File in Finder",click:()=>d.shell.showItemInFolder(PROGRESS_PATH).catch(()=>{})}
+    ]},
+    {role:"editMenu"},
+    {label:"Go",submenu:TABS.map((t,i)=>({
+      label:t[0].toUpperCase()+t.slice(1),accelerator:"CmdOrCtrl+"+(i+1),
+      click:()=>{location.hash="#"+t}
+    }))}
+  ]).catch(()=>{});
+  let state="unavailable";
+  try{ state=await d.permissions.state("full-access") }catch(e){}
+  if(state==="granted"){ await readDisk(); return }
+  if(state==="denied"){
+    deskbar("File access is off, so progress is kept in this app's own storage only.",
+      {label:"Permissions…",act:()=>d.permissions.manage().catch(()=>{})});
+    return;
+  }
+  deskbar("Keep your practice record in a file on this Mac, so clearing data can never lose it.",
+    {label:"Use a file",act:askDisk});
+}
+/* Every durable write goes through store.set, so wrapping it once is what keeps the file in
+   step with localStorage — rather than remembering to call this at each of the sites that
+   grade an answer, stamp a day or beat a best score. */
+const storeSet=store.set.bind(store);
+store.set=(k,v)=>{ storeSet(k,v); if(PROG_KEYS.includes(k))queueDiskWrite() };
+/* Downloads is independent of the desktop app: it is what makes Export work in the artifact
+   on a phone or in a browser tab. */
+async function initDownloads(){
+  if(typeof claude==="undefined"||!claude||typeof claude.use!=="function")return;
+  try{ DOWNLOADS=await claude.use("downloads")||null }catch(e){}
+}
+initDesktop().catch(()=>{});
+initDownloads().catch(()=>{});
 </script>
 </body>
 </html>
