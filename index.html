@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spanish in the Present</title>
 <meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d2a44">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Español">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <meta name="description" content="A Spanish study prototype: textbook chapters, a verb sheet and spaced-repetition drills.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -191,6 +198,12 @@ legend{font-family:var(--ui);font-size:12px;text-transform:uppercase;letter-spac
 .wcount{font-family:var(--ui);font-size:12px;color:var(--muted);margin:0 0 14px}
 .cloze{font-family:var(--display);font-size:26px;line-height:1.45;margin:2px 0 4px}
 .cloze .gap{color:var(--ochre);border-bottom:2px solid var(--ochre);padding:0 .35em}
+
+/* Installed on a phone there is no browser chrome, so the home indicator sits on top of the
+   last line of the page unless we leave room for it. */
+@supports (padding: max(0px)) {
+  body { padding-bottom: max(0px, env(safe-area-inset-bottom)); }
+}
 </style>
 </head>
 <body>
@@ -1562,6 +1575,14 @@ function nextPhrase(){
 
 /* ---------- boot ---------- */
 buildToc(); initPhrases(); route();
+
+/* Offline support. Only over https (or locally), because a service worker cannot register
+   from a file:// page and the attempt throws. Failure here must never break the site, so it
+   is fire-and-forget. */
+if("serviceWorker" in navigator &&
+   (location.protocol==="https:"||["localhost","127.0.0.1"].includes(location.hostname))){
+  addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})});
+}
 if("speechSynthesis" in window){
   VOICE=pickVoice();
   speechSynthesis.onvoiceschanged=()=>{VOICE=pickVoice();syncAudioUI()};   // Chrome loads these late

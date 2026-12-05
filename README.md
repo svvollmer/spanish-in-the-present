@@ -65,6 +65,16 @@ Work on a branch and open a pull request so the others can try the change before
 - The site is public but carries `noindex` and a `robots.txt` that disallows crawling, so it does
   not appear in search results. It is a prototype, not a launch. Delete both to change that.
 
+## On a phone
+
+Open the site in Safari or Chrome and use **Share → Add to Home Screen**. It then runs full
+screen with its own icon, and works without a signal once it has been opened on the network at
+least once.
+
+Progress is still stored per device. Three people on three phones means three separate records;
+syncing them is roadmap item 1 and needs a small backend, which this static site deliberately
+does not have.
+
 ## Copyright and reuse
 
 Copyright © 2026. All rights reserved.
