@@ -39,6 +39,17 @@ It has to go through a server rather than opening `index.html` directly, for two
 
 Nothing is uploaded and there is no account; binding to `127.0.0.1` keeps it off the network.
 
+## How a verb is actually used
+
+Click any verb on the sheet and the card leads with **how it's actually used** — a line per
+common use, each with a Spanish example you can tap to hear and its translation — *above* all
+eleven tenses. 48 of the 128 verbs have these; they're the ones whose difficulty is what they
+*mean* rather than how they conjugate (`ser` vs `estar`, `haber`, the backwards verbs). `hablar`
+has none, because there's nothing to explain.
+
+They live in `tools/verb_uses.py` and are attached to `verbs.json` by `tools/build_verbs.py`,
+which refuses an example that doesn't contain a real form of its own verb.
+
 ## Seeing what is actually going wrong
 
 The **Progress** tab is the diagnosis rather than the score. It reports your weakest tense and
