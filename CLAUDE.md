@@ -15,7 +15,9 @@ Latin American Spanish throughout.
 - **Live.** Public repo `svvollmer/spanish-in-the-present`; GitHub Pages serves `main` / root at
   <https://svvollmer.github.io/spanish-in-the-present/>
 - Commits use the GitHub noreply address, so the public repo carries no personal email.
-- A preview copy also exists as a claude.ai artifact; this repo is the source of truth.
+- The same page is also published as a private claude.ai artifact, which is where the **Mac
+  app** comes from (see below). This repo is the source of truth; the artifact is republished
+  from these files.
 
 ## Architecture
 Static site, no build step, no framework.
@@ -162,6 +164,51 @@ the one that matters:
    `http://localhost` is an ordinary origin, where it persists per-browser and reliably.
 
 Nothing is uploaded, there is no account, and binding to `127.0.0.1` keeps it off the network.
+
+### The Mac app, with no Xcode and no second codebase
+`index.html` doubles as a Mac app. The Claude desktop app can install any artifact as a real
+app — its own window, Dock icon and menu bar — and inside that window
+`await claude.use("desktop")` resolves a filesystem, a print call and menus. So the Mac app is
+this same page, published as a private artifact (slug `a23ec97f-a576-4019-acb1-c64cb7f6f96d`,
+<https://claude.ai/artifact/M31rYEBASQvCFdmtS3DwBr>) and installed from that artifact's menu.
+No Swift, no WKWebView shell, no Xcode, no Apple Developer Program.
+
+Everything in the `Mac app` block at the bottom of the script is **inert everywhere else**: on
+GitHub Pages `claude` is undefined so none of it runs, and in an ordinary browser tab
+`claude.use("desktop")` resolves without `fs`, which only offers the install. Verified over
+`http://127.0.0.1` after the change: no notice bar, `DOWNLOADS` null, 128 verbs and 54 words
+loaded, 128 rows on the sheet.
+
+What the app buys that a web page cannot have:
+- **The practice record in a real file** — `~/Documents/Spanish in the Present/progress.json`,
+  in exactly the shape Export writes, so Import on a phone reads it. `localStorage` stays the
+  synchronous store the page is built on; the file is read once at startup, merged in with
+  `mergeProgress()` — the *same* function Import uses, because two copies of that rule would
+  drift — then written back, debounced, on every change. `diskReady` guards the ordering: no
+  write can be queued until the file has been read, so an empty `localStorage` cannot overwrite
+  a good file. Every durable write goes through `store.set`, so that is wrapped once rather
+  than calling the writer at each site that grades an answer or stamps a day.
+- **Printing.** An artifact frame refuses `window.print` outright, so the landscape verb sheet
+  is printable only through `desktop.window.print()` — File → Print, Cmd+P.
+- **Cmd+1…6** for the six tabs, and File → Show Progress File in Finder.
+
+Two traps the API documents, which this code obeys:
+- `window.setOptions` **rebuilds the window and reloads the page** whenever the options differ
+  from the ones it already has, so `WINDOW_OPTS` is a fixed constant — a computed value there
+  is an infinite reload. The default title bar is kept on purpose: a hidden one needs the page
+  to declare its own drag region, and the traffic lights would land on the tab strip.
+- A permission dialog is **refused while the window is hidden**, which it is during the install
+  itself. So `full-access` is never requested on load — `permissions.state()` is checked, and
+  the request happens only from a press of the notice bar's button.
+
+`downloads` is declared as well, for a failure that is easy to miss: **inside an artifact the
+frame is never allowed to download**, so Export's `<a download>` does nothing at all, silently
+— the worst possible failure for the one feature whose job is rescuing months of history off a
+device. `exportProgress()` goes through `claude.downloads.save()` when it is there and keeps
+the link everywhere else.
+
+`sw.js` is deliberately **not** published to the artifact: service workers are refused in the
+frame. In the app, offline comes from the app.
 
 ### Installing it on a phone
 `manifest.webmanifest`, three PNG icons and `sw.js` make the site installable from Safari or
