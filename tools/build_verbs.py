@@ -123,12 +123,52 @@ def check_uses(verbs):
     Cheap to check and worth checking: a sentence pasted under the wrong verb, or one that only
     mentions the verb in its English translation, would teach the wrong thing and nothing else
     would notice.
+
+    Two rules, because Spanish needs both:
+
+    1. A BARE form must match exactly, accents included. The accent is the whole distinction in
+       the pairs that matter here -- `se`/`se'`, `de`/`de'`, `el`/`e'l`, `tu`/`tu'` -- so folding
+       accents away lets the pronoun `se` pass as the imperative of `ser`, and every sentence
+       with an impersonal `se` in it then validates under `ser`.
+    2. An ENCLITIC form is matched with accents folded, because attaching the pronoun legitimately
+       adds one: `deja` + `me` -> `dejame` with an accent on the first e. Only the infinitive, the
+       gerund and the imperative take enclitics, so a finite form with a pronoun glued on is not
+       accepted, and the tail must be non-empty -- a bare form is rule 1's business.
+
+    The compound tenses are split rather than taken whole. "he hablado" and "no hables" are two
+    words each, and a naive split donates the shared helper to EVERY verb: `no` landed in all 128
+    form sets and `ha`/`he`/`han`/`has`/`habia` in all 128 too, so any sentence containing an
+    ordinary negation satisfied the check for any verb at all. Only the participle belongs to
+    this verb, and `no` belongs to nobody. (`haber` keeps `he`/`ha`/`han` legitimately, from its
+    own present tense.)
+
+    One ambiguity is left on purpose: `vela` parses as `ir`'s `ve` + `la`, and that really is how
+    Spanish spells it, so it cannot be told from the noun `vela` without a dictionary. The hole is
+    one word wide rather than the whole language.
     """
     import unicodedata as _ud
+
+    def low(x):
+        return x.lower()
 
     def fold(x):
         return "".join(c for c in _ud.normalize("NFD", x.lower())
                        if _ud.category(c) != "Mn")
+
+    # The pronouns Spanish sticks on the end: dime, cuentame, ponte, dimelo.
+    clitics = ("nos", "los", "las", "les", "me", "te", "se", "lo", "la", "le", "os")
+
+    def is_clitic_tail(tail):
+        if not tail:
+            return False                       # bare form: that is the exact-match rule's job
+        while tail:
+            for c in clitics:                  # longest first, so `los` wins over `lo`
+                if tail.startswith(c):
+                    tail = tail[len(c):]
+                    break
+            else:
+                return False
+        return True
 
     problems = []
     index = {v["inf"]: v for v in verbs}
@@ -138,34 +178,32 @@ def check_uses(verbs):
             problems.append("%s: not in verbs_list.py, so its uses would be dropped silently" % inf)
             continue
         v = index[inf]
-        forms = {fold(v["inf"]), fold(v["ger"]), fold(v["part"])}
-        for row in v["t"].values():
+        exact = {low(v["inf"]), low(v["ger"]), low(v["part"])}
+        enclitic = {fold(v["inf"]), fold(v["ger"])}
+        for k, row in v["t"].items():
             for f in row:
-                for tok in fold(f).split():
-                    if tok:
-                        forms.add(tok)
+                toks = [t for t in low(f).split() if t]
+                if k in ("perf", "plus"):
+                    toks = toks[1:]                            # drop the auxiliary
+                elif k == "neg":
+                    toks = [t for t in toks if t != "no"]      # drop the particle
+                for t in toks:
+                    exact.add(t)
+                    if k in ("cmd", "neg"):
+                        enclitic.add(fold(t))
         for extra in EXTRA_FORMS.get(inf, []):
-            forms.add(fold(extra))
-        # Forms also appear with pronouns stuck on the end: déjame, cuéntame, ponte, dímelo.
-        # Match the suffix against the actual clitics rather than guessing by length -- a length
-        # rule rejects the two-letter imperatives (di, ve, da, sé) that are the commonest of all.
-        clitics = ("me", "te", "se", "lo", "la", "le", "nos", "os", "los", "las", "les")
-
-        def is_clitic_tail(tail):
-            while tail:
-                for c in sorted(clitics, key=len, reverse=True):
-                    if tail.startswith(c):
-                        tail = tail[len(c):]
-                        break
-                else:
-                    return False
-            return True
+            exact.add(low(extra))
 
         for u, ex, en in uses:
-            words = [w for w in re.findall(r"[\w\u00c0-\u024f]+", fold(ex)) if w]
-            hit = any(w in forms or any(w.startswith(f) and is_clitic_tail(w[len(f):])
-                                        for f in forms if f)
-                      for w in words)
+            hit = False
+            for w in re.findall(r"[\w\u00c0-\u024f]+", low(ex)):
+                if w in exact:
+                    hit = True
+                    break
+                wf = fold(w)
+                if any(f and wf.startswith(f) and is_clitic_tail(wf[len(f):]) for f in enclitic):
+                    hit = True
+                    break
             if not hit:
                 problems.append("%s: %r contains no form of the verb" % (inf, ex))
             if not u.strip() or not en.strip():

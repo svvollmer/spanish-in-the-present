@@ -95,8 +95,15 @@ that do not suit a product, which is the same problem `verbs.json` already has.
   **above every tense** on the card (`usesBlock()`), because the forms are only worth learning
   once you know what the verb does, and for `ser`/`estar`/`haber` the use *is* the lesson. The
   80 verbs without uses are the ones with nothing to explain (`hablar`, `vivir`, `trabajar`).
-  `build_verbs.py` checks each example actually contains a form of its verb, matching clitic
-  suffixes (`dime` = `di` + `me`) and the `EXTRA_FORMS` escape hatch for `hay`.
+  `build_verbs.py` checks each example actually contains a form of its verb, by two rules:
+  a **bare** form must match exactly, accents included (the accent *is* the distinction in
+  `se`/`sé` and `de`/`dé`, and folding it away let any sentence with an impersonal `se` validate
+  under `ser`); an **enclitic** form matches accent-folded, because attaching the pronoun adds
+  one (`deja` + `me` → `déjame`), and only the infinitive, gerund and imperative take enclitics.
+  The compound tenses are split, not taken whole — a naive split put `no` into all 128 form sets
+  and `ha`/`he`/`han`/`has` into all 128, so any sentence with an ordinary negation passed for
+  any verb. `EXTRA_FORMS` is the escape hatch for `hay`. One ambiguity is left deliberately:
+  `vela` is genuinely how Spanish spells `ve` + `la`, so it cannot be told from the noun.
 - **Verb sheet:** filter/search; forms that differ from the regular -ar/-er/-ir pattern are shown in red. This is computed in JS by `regularForms()`, not stored. Click a verb for a full card (`<dialog>`).
 - **Drills:** *Produce* (type the form; accent buttons; lenient-accent option) and *Recognize* (see a form, pick verb · tense · person; keys 1–4). Recognition uses a reverse index `FORMIDX` so ambiguous forms (e.g. *hablamos* present/preterite) accept any valid answer, and no wrong option shows the same form. Commands are excluded from Recognize. Leitner spaced repetition (`INTERVALS`: 0, 2 min, 10 min, 1 d, 3 d, 7 d, 21 d), weighted toward misses. 60-second sprint mode with best score.
 - **Words:** `#words`. The common-word reference, grouped, with every use shown as gloss +
