@@ -109,6 +109,24 @@ that do not suit a product, which is the same problem `verbs.json` already has.
 - **Audio:** browser `speechSynthesis`, no hosted files. `pickVoice()` prefers a Latin American voice (es-MX, es-US, es-419, …) and falls back to anything that isn't es-ES. If no Spanish voice exists the two audio options hide themselves. Recognize can play the form and, with "Listen only", hide the text until you answer — `R` replays, "Slower" plays at rate 0.6. Produce speaks the correct answer after you check. Verb-card forms and phrases are tap-to-hear.
 - **Storage:** `localStorage` keys `esp.srs`, `esp.best`, `esp.days`, `esp.audio`, `esp.listen`, all in try/catch. Progress is per browser and does not sync. **Export / Import** on the drill page writes and reads `{app, version, exported, data:{srs,best,days}}`; import *merges* (per item, the copy with the higher `s` wins) and never replaces, so it is safe to import a file from another device. `esp.days` is capped at 400 entries.
 
+### Installing it on a phone
+`manifest.webmanifest`, three PNG icons and `sw.js` make the site installable from Safari or
+Chrome (Share -> Add to Home Screen), where it runs full screen with no browser chrome.
+- `tools/build_icons.py` generates `icon-180.png` (iOS), `icon-192.png` and `icon-512.png`
+  (manifest) from flat geometry with a ~20-line PNG encoder — no Pillow, no ImageMagick, so the
+  icons are reproducible from source rather than committed from someone's design tool. Drawn
+  full-bleed because iOS and Android apply their own corner mask.
+- `sw.js` is **network-first with a cache fallback**, deliberately not cache-first. Cache-first
+  is how a PWA ends up serving a weeks-old version to someone who cannot work out why; with
+  three testers and three small files, always-fresh-when-online is worth far more than the
+  milliseconds saved, and nobody has to remember to bump a version string. Offline still works,
+  which is the point — studying somewhere with no signal.
+- Deleting `sw.js` does **not** uninstall a worker already on a device. Safari: Settings ->
+  Advanced -> Website Data. Chrome: DevTools -> Application -> Service Workers -> Unregister.
+- Not verified on a device yet: the browser pane used for testing refuses to fetch worker
+  scripts, so registration and offline behaviour were checked by reasoning and by serving every
+  file with the right content type, not by running them. Confirm on a real phone.
+
 ### Design conventions
 Mid-century grammar-textbook look: ink-blue on cool paper, ochre structural rules, red used *only* for irregular forms. Fonts: Libre Caslon Text (body/display), IBM Plex Sans Condensed (UI/tables). Colors are CSS tokens in `:root` with dark-mode overrides (`prefers-color-scheme` and `[data-theme]`). Must work on phones (~390 px), and the verb sheet prints in landscape.
 
