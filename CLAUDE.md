@@ -127,6 +127,13 @@ that do not suit a product, which is the same problem `verbs.json` already has.
   Gap-fill for words. Comparing all attempts in one mode against all in another would confound the
   gap with whichever mode happened to be drilled on easier material. A bucket under `MIN_N` (8)
   attempts is shown as `—` rather than as a number, and `diagnose()` says nothing about it.
+  **Accuracy covers the four drills only.** The phrase deck shares the SRS but is *self-graded*,
+  so folding it into a score measures generosity as much as recall — one real item at 50% plus
+  ten phrase cards self-graded "knew it" read as 95% before this was scoped. The practised /
+  solid / due counts still cover everything, because the drill page's own stats line does and
+  the two must not disagree. `renderProgress()` is also re-run from the `words.json` handler:
+  `route()` fires before that fetch resolves, so a page loaded straight at `#progress` would
+  otherwise label every word item "sense 0".
   "Copy as text" puts a plain-text digest on the clipboard, for pasting into a conversation.
 - **Phrases:** `PHRASES` array in the script (~65 phrases in 6 groups, including property/negotiation vocabulary) plus flashcards on the same SRS.
 - **Audio:** browser `speechSynthesis`, no hosted files. `pickVoice()` prefers a Latin American voice (es-MX, es-US, es-419, …) and falls back to anything that isn't es-ES. If no Spanish voice exists the two audio options hide themselves. Recognize can play the form and, with "Listen only", hide the text until you answer — `R` replays, "Slower" plays at rate 0.6. Produce speaks the correct answer after you check. Verb-card forms and phrases are tap-to-hear.
