@@ -1535,16 +1535,16 @@ const secs=ms=>(ms/1000).toFixed(1)+"s";
 const MIN_N=8;                      // below this a bucket is noise, and is reported as such
 
 function progRows(){
-  const verbs=[],words=[],other=[];
+  const verbs=[],words=[];
   for(const id in SRS){
     const c=SRS[id]; if(!c||!c.s)continue;
     if(id.startsWith("w:")){const p=id.split("|");
       if(p.length===3)words.push({id,c,key:p[0]+"|"+p[1],mode:p[2]})}
-    else if(id.startsWith("ph|"))other.push({id,c,mode:"phrase"});
+    else if(id.startsWith("ph|"))continue;   // self-graded; kept out of every accuracy figure
     else{const p=id.split("|");
       if(p.length===4)verbs.push({id,c,inf:p[0],k:p[1],i:+p[2],key:p[0]+"|"+p[1]+"|"+p[2],mode:p[3]})}
   }
-  return {verbs,words,other};
+  return {verbs,words};
 }
 function bucket(items,keyOf){
   const m=new Map();
@@ -1658,10 +1658,10 @@ function diagnose(V,W){
 function progDigest(){
   const {verbs:V,words:W}=progRows();
   const all=Object.keys(SRS).length;
-  const att=Object.values(SRS).reduce((a,c)=>a+(c.s||0),0);
-  const wr=Object.values(SRS).reduce((a,c)=>a+(c.w||0),0);
+  const drilled=[...V,...W];                       // phrase cards are self-graded; see renderProgress
+  const att=drilled.reduce((a,it)=>a+it.c.s,0), wr=drilled.reduce((a,it)=>a+it.c.w,0);
   const L=[`Spanish in the Present - progress digest, ${ymd(new Date())}`,
-    `${all} items practised, ${att} attempts, ${pct(att,wr)}% right overall`,""];
+    `${all} items practised, ${att} drill attempts, ${pct(att,wr)}% right in drills`,""];
   const strip=t=>t.replace(/<[^>]+>/g,"").replace(/&mdash;/g,"-").replace(/&middot;/g,"-").replace(/&[a-z]+;/g,"");
   for(const d of diagnose(V,W))L.push("* "+strip(d));
   L.push("","By tense:");
@@ -1677,7 +1677,7 @@ function progDigest(){
 }
 
 function renderProgress(){
-  const {verbs:V,words:W,other:O}=progRows();
+  const {verbs:V,words:W}=progRows();
   const all=Object.entries(SRS).filter(([,c])=>c&&c.s), now=Date.now();
   const el=$("#prog"); if(!el)return;
   if(!all.length){
@@ -1685,15 +1685,23 @@ function renderProgress(){
       and this page will tell you what is actually going wrong, not just how many you got right.</p>`;
     return;
   }
-  const att=all.reduce((a,[,c])=>a+c.s,0), wr=all.reduce((a,[,c])=>a+c.w,0);
+  /* Accuracy counts the four DRILLS only. The phrase deck sits on the same SRS but is
+     self-graded -- you tell it whether you knew the phrase -- so folding those attempts in
+     measures how generous you are as much as what you know, and it does it in the headline
+     figure of the page whose whole job is an honest diagnosis. Measured before this was
+     fixed: one real item at 50% plus ten phrase cards self-graded "knew it" read as 95%.
+     The counts above (practised / solid / due) still cover everything, because those are
+     what the drill page's own stats line shows and the two must not disagree. */
+  const drilled=[...V,...W];
+  const att=drilled.reduce((a,it)=>a+it.c.s,0), wr=drilled.reduce((a,it)=>a+it.c.w,0);
   const solid=all.filter(([,c])=>c.b>=4).length, due=all.filter(([,c])=>c.d<=now&&c.b<4).length;
   const days=store.get("days",[]);
   let streak=0;{let d=new Date();for(;;){if(days.includes(ymd(d))){streak++;d.setDate(d.getDate()-1)}else break}}
 
   let h=`<ul class="ptiles">
     <li><b>${all.length}</b><span>items practised</span></li>
-    <li><b>${att}</b><span>attempts</span></li>
-    <li><b>${pct(att,wr)}%</b><span>right overall</span></li>
+    <li><b>${att}</b><span>drill attempts</span></li>
+    <li><b>${pct(att,wr)}%</b><span>right in drills</span></li>
     <li><b>${solid}</b><span>solid</span></li>
     <li><b>${due}</b><span>due now</span></li>
     <li><b>${streak}</b><span>day streak</span></li>
@@ -1702,6 +1710,8 @@ function renderProgress(){
   // last 28 days
   const strip=[]; for(let i=27;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);
     strip.push(`<i class="${days.includes(ymd(d))?"on":""}" title="${ymd(d)}"></i>`)}
+  h+=`<p class="note" style="margin:-12px 0 16px">Accuracy covers the four drills. Phrase
+       flashcards are self-graded, so they are counted as practice but not as a score.</p>`;
   h+=`<h3 class="psec">Last 28 days</h3><div class="strip">${strip.join("")}</div>`;
 
   // the findings
@@ -1890,6 +1900,10 @@ if("speechSynthesis" in window){
 }
 fetch("words.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
   WORDS=d; d.forEach(w=>WI[w.w]=w); initWords();
+  /* route() runs before this resolves, so a page loaded straight at #progress has already
+     rendered with an empty WI and every word item labelled "sense 0". Re-render now, the
+     same way importProgress does after it merges a file. */
+  if($("#v-progress").classList.contains("on"))renderProgress();
 }).catch(err=>{
   // The word list is additive: a failure here must not take the verb drills with it.
   $("#wordlist").innerHTML=`<p class="fb"><span class="no">The word list didn't load (${esc(err.message)}).</span> Open this page from a web server rather than straight from a file.</p>`;
