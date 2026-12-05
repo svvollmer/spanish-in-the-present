@@ -90,6 +90,9 @@ table.g th,table.g td{border-bottom:1px solid var(--rule);padding:5px 12px 5px 0
 table.g th{font-weight:600;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.04em}
 table.g td.es,table.g td b{font-family:var(--body)}
 .wrap{overflow-x:auto}
+/* The book's "Check yourself" blocks -- 11 of them, and hidden in print below. An example
+   SENTENCE is `.exsp`, not this: two renderers used `.ex` for one and silently inherited the
+   dashed rule, the 24px gap, and the print rule that hides it. */
 .ex{border-top:1px dashed var(--rule);margin-top:24px;padding-top:12px}
 .ex h3{margin-top:4px}
 details{margin:6px 0;font-family:var(--body)}
@@ -122,6 +125,20 @@ table.sheet td.gl{font-family:var(--ui);font-size:13px;color:var(--muted);white-
 .card-head{display:flex;justify-content:space-between;align-items:baseline;padding:16px 20px;border-bottom:3px double var(--rule);gap:12px;flex-wrap:wrap}
 .card-head h2{margin:0}
 .card-body{padding:16px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+/* How the verb is actually used. Above the paradigm on purpose: the forms are only worth
+   learning once you know what the verb does, and for ser/estar/haber the use IS the lesson.
+   .card-body is a multi-column grid, so anything meant to read as a header has to span it --
+   which the note and the audio hint were silently failing to do before this. */
+.card-body>.uses,.card-body>.vnote,.card-body>.note{grid-column:1/-1}
+.uses{margin:0}
+.uses h4{font-family:var(--ui);font-size:13px;text-transform:uppercase;letter-spacing:.05em;
+  margin:0 0 9px;color:var(--ochre);border-bottom:1px solid var(--rule);padding-bottom:5px}
+.uses ol{margin:0;padding:0;list-style:none;display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:13px}
+.uses li{border-left:2px solid var(--ochre);padding-left:11px}
+.uses .u{font-family:var(--ui);font-size:12.5px;letter-spacing:.02em;color:var(--muted);margin-bottom:3px}
+.uses .exsp{font-size:16.5px;line-height:1.35}
+.uses .en{font-family:var(--ui);font-size:13.5px;color:var(--muted);margin-top:2px}
 .tbl h4{font-family:var(--ui);font-size:13px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 4px;color:var(--ochre)}
 .tbl table{border-collapse:collapse;width:100%;font-size:15px}
 .tbl td{padding:2px 0;border-bottom:1px solid var(--rule)}
@@ -206,7 +223,7 @@ legend{font-family:var(--ui);font-size:12px;text-transform:uppercase;letter-spac
 .wsense{display:grid;grid-template-columns:1fr;gap:2px;padding:7px 0;border-top:1px dotted var(--rule)}
 .wsense:first-of-type{border-top:0}
 .wsense .g{font-family:var(--ui);font-size:13px;color:var(--ink)}
-.wsense .ex{font-family:var(--display);font-size:17px}
+.wsense .exsp{font-family:var(--display);font-size:17px}
 .wsense .exen{font-family:var(--ui);font-size:13px;color:var(--muted)}
 .wcount{font-family:var(--ui);font-size:12px;color:var(--muted);margin:0 0 14px}
 .cloze{font-family:var(--display);font-size:26px;line-height:1.45;margin:2px 0 4px}
@@ -1086,11 +1103,25 @@ function renderSheet(){
   $("#sheet").innerHTML=`<thead>${head}</thead><tbody>${rows||`<tr><td colspan="7">No verb matches “${esc($("#vs-q").value)}”. Try the English meaning.</td></tr>`}</tbody>`;
   $("#vs-count").textContent=`${list.length} verbs`;
 }
+/* The uses sit above every tense on the card. 48 of the 128 verbs carry them -- the ones whose
+   difficulty is what they MEAN rather than how they conjugate (ser vs estar, haber, the
+   backwards verbs, and the handful that change sense with a preposition). A verb like `hablar`
+   has none, because there is nothing to explain. Tap-to-hear needs no wiring: the delegated
+   [data-say] listener on #vc-body already covers anything rendered into it. */
+function usesBlock(v){
+  if(!v.uses||!v.uses.length)return "";
+  return `<section class="uses"><h4>How it's actually used</h4><ol>`
+    +v.uses.map(u=>`<li><div class="u">${esc(u.u)}</div>`
+      +`<div class="exsp es say" lang="es" data-say="${esc(u.ex)}">${esc(u.ex)}</div>`
+      +`<div class="en">${esc(u.en)}</div></li>`).join("")
+    +`</ol></section>`;
+}
 function openCard(inf){
   const v=VI[inf];if(!v)return;
   $("#vc-title").textContent=v.inf; $("#vc-title").lang="es";
   $("#vc-sub").textContent=`${v.en} · gerund ${v.ger} · participle ${v.part}`;
   $("#vc-body").innerHTML=(v.note?`<p class="vnote">${esc(v.note)}</p>`:"")
+    +usesBlock(v)
     +(voiceReady()?`<p class="note">Tap any form to hear it.</p>`:"")
     +TENSES.filter(t=>!skipped(v,t.k)).map(t=>`<div class="tbl"><h4>${t.n}</h4><table>${v.t[t.k].map((f,i)=>
       `<tr><td>${persons(t.k)[i]}</td><td lang="es"${dativeSkip(v,i)?' class="na"':' class="say" data-say="'+esc(f)+'"'}>${dativeSkip(v,i)?"&mdash;":fmt(v,t.k,i)}</td></tr>`).join("")}</table></div>`).join("");
@@ -1425,7 +1456,7 @@ function renderWords(){
       <div class="whead"><span class="w es" lang="es">${esc(w.w)}</span><span class="pos">${esc(w.pos)}</span><span class="wtier t${w.tier}">tier ${w.tier}</span></div>
       ${w.senses.map(sn=>{const e=exOf(w,sn);return `<div class="wsense">
         <div class="g">${esc(sn.g)}</div>
-        <div class="ex es say" lang="es" data-say="${esc(e.ex)}">${esc(e.ex)}</div>
+        <div class="exsp es say" lang="es" data-say="${esc(e.ex)}">${esc(e.ex)}</div>
         <div class="exen">${esc(e.en)}</div>
       </div>`}).join("")}
       ${w.note?`<div class="vnote">${esc(w.note)}</div>`:""}

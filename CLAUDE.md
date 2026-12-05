@@ -90,6 +90,20 @@ that do not suit a product, which is the same problem `verbs.json` already has.
 
 ### Page features
 - **Book:** 13 chapters (0 intro … 11 hearing real Spanish, 12 Latin America vs. Spain). Each `<article class="chapter" id="chN" data-title="…">`; the TOC is built from these. Each ends with a `<details>` check-yourself section and links that preselect a tense on the sheet/drill (`data-sheet`, `data-drill`, `data-mode`).
+- **Verb card uses:** 48 of the 128 verbs carry a `uses` array — `{u, ex, en}`, authored in
+  `tools/verb_uses.py` and attached by `build_verbs.py` before the `t` paradigm. They render
+  **above every tense** on the card (`usesBlock()`), because the forms are only worth learning
+  once you know what the verb does, and for `ser`/`estar`/`haber` the use *is* the lesson. The
+  80 verbs without uses are the ones with nothing to explain (`hablar`, `vivir`, `trabajar`).
+  `build_verbs.py` checks each example actually contains a form of its verb, by two rules:
+  a **bare** form must match exactly, accents included (the accent *is* the distinction in
+  `se`/`sé` and `de`/`dé`, and folding it away let any sentence with an impersonal `se` validate
+  under `ser`); an **enclitic** form matches accent-folded, because attaching the pronoun adds
+  one (`deja` + `me` → `déjame`), and only the infinitive, gerund and imperative take enclitics.
+  The compound tenses are split, not taken whole — a naive split put `no` into all 128 form sets
+  and `ha`/`he`/`han`/`has` into all 128, so any sentence with an ordinary negation passed for
+  any verb. `EXTRA_FORMS` is the escape hatch for `hay`. One ambiguity is left deliberately:
+  `vela` is genuinely how Spanish spells `ve` + `la`, so it cannot be told from the noun.
 - **Verb sheet:** filter/search; forms that differ from the regular -ar/-er/-ir pattern are shown in red. This is computed in JS by `regularForms()`, not stored. Click a verb for a full card (`<dialog>`).
 - **Drills:** *Produce* (type the form; accent buttons; lenient-accent option) and *Recognize* (see a form, pick verb · tense · person; keys 1–4). Recognition uses a reverse index `FORMIDX` so ambiguous forms (e.g. *hablamos* present/preterite) accept any valid answer, and no wrong option shows the same form. Commands are excluded from Recognize. Leitner spaced repetition (`INTERVALS`: 0, 2 min, 10 min, 1 d, 3 d, 7 d, 21 d), weighted toward misses. 60-second sprint mode with best score.
 - **Words:** `#words`. The common-word reference, grouped, with every use shown as gloss +
@@ -166,6 +180,13 @@ Chrome (Share -> Add to Home Screen), where it runs full screen with no browser 
 - Not verified on a device yet: the browser pane used for testing refuses to fetch worker
   scripts, so registration and offline behaviour were checked by reasoning and by serving every
   file with the right content type, not by running them. Confirm on a real phone.
+
+### Class-name trap: `.ex` is the book's exercise block, not an example sentence
+`.ex` styles the 11 `<div class="ex"><h3>Check yourself</h3>` blocks — a dashed top rule, a 24px
+gap, and **`display:none` in the print stylesheet**. Two example-sentence renderers (the Words
+page and, later, the verb card) had adopted the same class name and were silently inheriting all
+three. Example sentences are **`.exsp`** (Spanish) / `.exen` (English). Fixed 2026-12-05; before
+that, printing the Words page dropped every Spanish example on it.
 
 ### Design conventions
 Mid-century grammar-textbook look: ink-blue on cool paper, ochre structural rules, red used *only* for irregular forms. Fonts: Libre Caslon Text (body/display), IBM Plex Sans Condensed (UI/tables). Colors are CSS tokens in `:root` with dark-mode overrides (`prefers-color-scheme` and `[data-theme]`). Must work on phones (~390 px), and the verb sheet prints in landscape.
