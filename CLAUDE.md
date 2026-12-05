@@ -177,9 +177,14 @@ Chrome (Share -> Add to Home Screen), where it runs full screen with no browser 
   which is the point — studying somewhere with no signal.
 - Deleting `sw.js` does **not** uninstall a worker already on a device. Safari: Settings ->
   Advanced -> Website Data. Chrome: DevTools -> Application -> Service Workers -> Unregister.
-- Not verified on a device yet: the browser pane used for testing refuses to fetch worker
-  scripts, so registration and offline behaviour were checked by reasoning and by serving every
-  file with the right content type, not by running them. Confirm on a real phone.
+- **Verified live on 2026-12-05**, right after the stack merged: on
+  `https://svvollmer.github.io/spanish-in-the-present/` the worker registers and reaches
+  `activated`, and the `esp-offline` cache holds all eight files (root, `index.html`, both
+  JSON, the manifest, three icons), so the offline fallback has something to serve. The earlier
+  "unverified" note was a limit of the test environment, not a fault: the browser pane refuses
+  to fetch worker scripts over `http://localhost`, and the same `sw.js` registers fine over
+  HTTPS. Still unconfirmed, because only a handset can show it: Add to Home Screen, the
+  standalone chrome, and actually losing signal mid-session.
 
 ### Class-name trap: `.ex` is the book's exercise block, not an example sentence
 `.ex` styles the 11 `<div class="ex"><h3>Check yourself</h3>` blocks — a dashed top rule, a 24px

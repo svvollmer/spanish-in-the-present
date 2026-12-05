@@ -115,6 +115,16 @@ Progress is still stored per device. Three people on three phones means three se
 syncing them is roadmap item 1 and needs a small backend, which this static site deliberately
 does not have.
 
+## Offline
+
+`sw.js` is network-first with a cache fallback — deliberately not cache-first, which is how an
+installed web app ends up serving someone a weeks-old version they cannot explain. Confirmed on
+the live site: the worker registers and activates, and caches `index.html`, `verbs.json`,
+`words.json`, the manifest and the icons, so the site keeps working with no signal.
+
+Deleting `sw.js` does **not** uninstall a worker already on a device. Safari: Settings →
+Advanced → Website Data. Chrome: DevTools → Application → Service Workers → Unregister.
+
 ## Copyright and reuse
 
 Copyright © 2026. All rights reserved.
