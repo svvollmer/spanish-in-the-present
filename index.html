@@ -72,6 +72,19 @@ p,li{max-width:68ch}
 .chapter > h2:first-of-type{margin-top:4px;border-bottom:1px solid var(--ochre);padding-bottom:8px}
 .box{border:1px solid var(--rule);border-left:4px solid var(--ochre);background:var(--ochre-soft);padding:12px 16px;margin:16px 0;max-width:68ch}
 .box p{margin:4px 0}
+/* ---- progress page ---- */
+.ptiles{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 20px;padding:0;list-style:none}
+.ptiles li{flex:1 1 110px;border:1px solid var(--rule);border-radius:3px;background:var(--sheet);padding:9px 12px}
+.ptiles b{display:block;font-family:var(--ui);font-size:25px;line-height:1.1;font-variant-numeric:tabular-nums}
+.ptiles span{font-family:var(--ui);font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.pfind{border-left:3px solid var(--ochre);padding:2px 0 2px 13px;margin:12px 0}
+.pfind.flat{border-left-color:var(--rule)}
+.strip{display:flex;gap:3px;margin:6px 0 18px}
+.strip i{width:11px;height:11px;border-radius:2px;background:var(--rule)}
+.strip i.on{background:var(--ochre)}
+.bar{display:inline-block;height:9px;background:var(--ochre);border-radius:1px;vertical-align:middle;min-width:1px}
+.bar.lo{background:var(--irr)}
+h3.psec{font-family:var(--ui);font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:26px 0 2px;border-bottom:1px solid var(--rule);padding-bottom:4px}
 table.g{border-collapse:collapse;font-family:var(--ui);font-size:15px;margin:12px 0;font-variant-numeric:tabular-nums}
 table.g th,table.g td{border-bottom:1px solid var(--rule);padding:5px 12px 5px 0;text-align:left;vertical-align:top}
 table.g th{font-weight:600;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.04em}
@@ -215,6 +228,7 @@ legend{font-family:var(--ui);font-size:12px;text-transform:uppercase;letter-spac
     <a href="#drill" data-tab="drill">Drills</a>
     <a href="#words" data-tab="words">Words</a>
     <a href="#phrases" data-tab="phrases">Phrases</a>
+    <a href="#progress" data-tab="progress">Progress</a>
   </nav>
 </div></header>
 
@@ -847,6 +861,13 @@ land-and-paperwork ones &mdash; same words, same progress, different scenery.</p
 </section>
 
 <!-- ============================ PHRASES ============================ -->
+<section class="view" id="v-progress">
+  <h1>Progress</h1>
+  <p class="note">Everything here is computed from this browser's own practice record. Nothing is
+  uploaded and nothing is shared &mdash; to compare with someone else, they Export and you Import.</p>
+  <div id="prog"></div>
+</section>
+
 <section class="view" id="v-phrases">
 <div class="eyebrow">Phrase book</div>
 <h1>Phrases for real conversations</h1>
@@ -960,6 +981,9 @@ function syncAudioUI(){
    localStorage is per browser and can be cleared without warning. Months of SRS history is
    the one thing here that cannot be regenerated, so it gets a door out. */
 const PROG_KEYS=["srs","best","days"];
+/* Both pages that can export own a different status line, and the Progress page owns neither
+   when it is first rendered, so this never assumes an element is there. */
+function io(msg){for(const sel of ["#d-io","#pg-msg"]){const e=$(sel);if(e)e.textContent=msg}}
 function exportProgress(){
   const out={app:"spanish-in-the-present",version:1,exported:new Date().toISOString(),data:{}};
   for(const k of PROG_KEYS)out.data[k]=store.get(k,null);
@@ -969,8 +993,8 @@ function exportProgress(){
     a.download=`spanish-progress-${ymd(new Date())}.json`;
     document.body.appendChild(a); a.click();
     setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
-    $("#d-io").textContent=`Exported ${Object.keys(store.get("srs",{})).length} practised items. Keep the file somewhere safe.`;
-  }catch(e){ $("#d-io").textContent="Export failed: "+e.message }
+    io(`Exported ${Object.keys(store.get("srs",{})).length} practised items. Keep the file somewhere safe.`);
+  }catch(e){ io("Export failed: "+e.message) }
 }
 function importProgress(file){
   const r=new FileReader();
@@ -991,22 +1015,23 @@ function importProgress(file){
       const best=store.get("best",{}), inb=pay.best||{};
       for(const m of Object.keys(inb))if((inb[m]||0)>(best[m]||0))best[m]=inb[m];
       store.set("best",best);
-      $("#d-io").textContent=`Imported: ${moved} items added or newer, ${kept} local items kept.`;
-      renderStats(); idleScreen();
-    }catch(e){ $("#d-io").textContent="Couldn't read that file: "+e.message }
+      io(`Imported: ${moved} items added or newer, ${kept} local items kept.`);
+      renderStats(); idleScreen(); if($("#v-progress").classList.contains("on"))renderProgress();
+    }catch(e){ io("Couldn't read that file: "+e.message) }
   };
-  r.onerror=()=>{$("#d-io").textContent="Couldn't read that file."};
+  r.onerror=()=>{io("Couldn't read that file.")};
   r.readAsText(file);
 }
 
 /* ---------- routing ---------- */
-const TABS=["book","verbs","drill","words","phrases"];
+const TABS=["book","verbs","drill","words","phrases","progress"];
 function route(){
   let h=location.hash.slice(1)||"book", ch=null;
   if(/^ch\d+$/.test(h)){ch=h;h="book"}
   if(!TABS.includes(h))h="book";
   $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+h));
   $$("nav.tabs a").forEach(a=>{if(a.dataset.tab===h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+  if(h==="progress")renderProgress();
   if(ch){const el=document.getElementById(ch);if(el)el.scrollIntoView({block:"start"})}else window.scrollTo(0,0);
 }
 addEventListener("hashchange",route);
@@ -1076,10 +1101,29 @@ function openCard(inf){
 /* ---------- spaced repetition (Leitner boxes) ---------- */
 const INTERVALS=[0,2*60e3,10*60e3,24*3600e3,3*24*3600e3,7*24*3600e3,21*24*3600e3];
 let SRS=store.get("srs",{});
-function grade(id,ok){
+/* Per-item record: b = Leitner box, d = due, s = seen, w = wrong.
+   Two fields added for the Mac study phase (2026-12-05), because a boolean verdict threw away
+   the two things that actually diagnose a gap:
+     t -- the last few response times, ms rounded to 100 and capped at T_KEEP. The box says
+          whether you get it right; this says whether you get it right *yet*. Right-but-slow
+          is recall, not fluency, and the two need different work.
+     c -- what was chosen when WRONG, tallied, for the two choice modes. "You read `ya` as
+          'already' where it meant 'now'" is the finding; "you got it wrong" is not.
+   Both ride along through Export/Import for free, because the merge replaces whole records.
+   Recorded from the first session on purpose: data not captured is gone for good. */
+const T_KEEP=5;
+/* Time from the question appearing to the answer. In the audio modes this includes playback,
+   so it is only ever compared within a mode, never across them. */
+const answerMs=()=>S&&S.shown?Date.now()-S.shown:0;
+function grade(id,ok,info){
   const c=SRS[id]||{b:0,d:0,s:0,w:0};
   c.s++; if(ok){c.b=Math.min(c.b+1,INTERVALS.length-1)}else{c.b=0;c.w++}
-  c.d=Date.now()+INTERVALS[ok?c.b:1]; SRS[id]=c; store.set("srs",SRS);
+  c.d=Date.now()+INTERVALS[ok?c.b:1];
+  if(info&&info.ms>0&&info.ms<120000){
+    const t=(c.t||[]).concat(Math.round(info.ms/100)*100); c.t=t.slice(-T_KEEP);
+  }
+  if(!ok&&info&&info.chose){(c.c=c.c||{})[info.chose]=(c.c[info.chose]||0)+1}
+  SRS[id]=c; store.set("srs",SRS);
 }
 function pickItem(pool,lastId){
   const now=Date.now();
@@ -1189,6 +1233,7 @@ function header(){
 function next(){
   if(S.sprint&&Date.now()>=S.end)return;
   const it=pickItem(S.pool,S.last);S.cur=it;S.last=it.id;
+  S.shown=Date.now();                 // one clock for all four modes, started where they share a path
   ({prod:showProd,recog:showRecog,cloze:showCloze,sense:showSense}[MODE])(it);
 }
 function showProd(it){
@@ -1213,7 +1258,7 @@ function showProd(it){
     const ok=exact||norm(inp.value,true)===norm(ans,true);
     const counted=ok&&(exact||len);
     S.n++; if(counted){S.ok++;S.streak++}else S.streak=0;   // score, streak and SRS now agree
-    grade(it.id,counted);
+    grade(it.id,counted,{ms:answerMs()});
     const row=it.v.t[it.k].map((f,i)=>i===it.i?`<b>${esc(f)}</b>`:esc(f)).join(" · ");
     $("#fb").innerHTML=(counted?`<span class="ok">Right.</span> ${exact?"":`Accents: <b>${esc(ans)}</b>`}`
       :ok?`<span class="no">Check the accent:</span> <b>${esc(ans)}</b>`
@@ -1274,7 +1319,7 @@ function showRecog(it){
     if(done){next();return} done=true;
     const o=opts[n],ok=valid.has(key(o));
     S.n++;if(ok){S.ok++;S.streak++}else S.streak=0;
-    grade(it.id,ok);
+    grade(it.id,ok,{ms:answerMs(),chose:ok?null:key(o)});
     const fe=$("#d-form"); if(fe)fe.textContent=it.form;     // listen mode: reveal what was said
     $$(".opt").forEach((b,j)=>{if(valid.has(key(opts[j])))b.classList.add("right");else if(j===n)b.classList.add("wrong")});
     const also=matches.length>1?`<div class="row">This form is also: ${matches.filter(m=>key(m)!==key(o)).map(m=>esc(labelOf(m.inf,m.k,m.i))).slice(0,4).join("; ")}</div>`:"";
@@ -1307,7 +1352,7 @@ function renderStats(){
    Loaded separately from verbs.json: if the word list fails, the verb drills must still work.
    SRS ids are namespaced `w:<word>|<sense>|<mode>` so they can never collide with a verb id
    (`<inf>|<tense>|<person>|<mode>`), and so the "my weak spots" verb filter ignores them. */
-let WORDS=[], WG=[];
+let WORDS=[], WG=[]; const WI={};
 
 const escRe=x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 const unaccent=x=>x.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
@@ -1428,7 +1473,7 @@ function showCloze(it){
     const ok=exact||norm(inp.value,true)===norm(ans,true);
     const counted=ok&&(exact||len);
     S.n++; if(counted){S.ok++;S.streak++}else S.streak=0;
-    grade(it.id,counted);
+    grade(it.id,counted,{ms:answerMs()});
     $("#fb").innerHTML=(counted?`<span class="ok">Right.</span> ${exact?"":`Accents: <b lang="es">${esc(ans)}</b>`}`
       :ok?`<span class="no">Check the accent:</span> <b lang="es">${esc(ans)}</b>`
       :`<span class="no">Not quite.</span> It's <b lang="es">${esc(ans)}</b>`)
@@ -1461,7 +1506,7 @@ function showSense(it){
     if(done)return; done=true;
     const ok=opts[n].i===it.si;
     S.n++; if(ok){S.ok++;S.streak++}else S.streak=0;
-    grade(it.id,ok);
+    grade(it.id,ok,{ms:answerMs(),chose:ok?null:String(opts[n].i)});
     $$(".opt").forEach((b,j)=>{if(opts[j].i===it.si)b.classList.add("right");else if(j===n)b.classList.add("wrong")});
     $("#fb").innerHTML=(ok?`<span class="ok">Right.</span>`:`<span class="no">Not that one.</span>`)
       +`<div class="row">${esc(exm.en)}</div>`
@@ -1472,6 +1517,262 @@ function showSense(it){
   };
   S.key=pick;
   $$(".opt").forEach(b=>b.onclick=()=>pick(+b.dataset.n));
+}
+
+/* ---------- progress ----------
+   The diagnosis, not just the score. Every number below is aggregation over records the SRS was
+   already keeping, plus the two fields grade() started recording on 2026-12-05. Nothing here is
+   a new kind of measurement -- the information was in the keys all along:
+     verbs  <inf>|<tense>|<person>|<mode>
+     words  w:<word>|<sense>|<mode>
+   so tense, person and mode can each be aggregated out, and that is where the useful findings
+   turn out to live. */
+const MODEN={prod:"Produce",recog:"Recognise",cloze:"Gap-fill",sense:"Which use"};
+const pct=(sn,w)=>sn?Math.round((sn-w)/sn*100):0;
+const med=a=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y),h=b.length>>1;
+  return b.length%2?b[h]:Math.round((b[h-1]+b[h])/2)};
+const secs=ms=>(ms/1000).toFixed(1)+"s";
+const MIN_N=8;                      // below this a bucket is noise, and is reported as such
+
+function progRows(){
+  const verbs=[],words=[],other=[];
+  for(const id in SRS){
+    const c=SRS[id]; if(!c||!c.s)continue;
+    if(id.startsWith("w:")){const p=id.split("|");
+      if(p.length===3)words.push({id,c,key:p[0]+"|"+p[1],mode:p[2]})}
+    else if(id.startsWith("ph|"))other.push({id,c,mode:"phrase"});
+    else{const p=id.split("|");
+      if(p.length===4)verbs.push({id,c,inf:p[0],k:p[1],i:+p[2],key:p[0]+"|"+p[1]+"|"+p[2],mode:p[3]})}
+  }
+  return {verbs,words,other};
+}
+function bucket(items,keyOf){
+  const m=new Map();
+  for(const it of items){const k=keyOf(it); if(k===null||k===undefined)continue;
+    const b=m.get(k)||{s:0,w:0,n:0,solid:0,t:[]};
+    b.s+=it.c.s; b.w+=it.c.w; b.n++; if(it.c.b>=4)b.solid++;
+    if(it.c.t)for(const x of it.c.t)b.t.push(x);
+    m.set(k,b)}
+  return m;
+}
+/* Compared on the SAME items only. Weighing every Recognise attempt against every Produce
+   attempt would confound the gap with whichever mode happened to be drilled on easier
+   material, which is exactly the mistake this comparison exists to avoid. */
+function paired(items,aMode,bMode){
+  const m=new Map();
+  for(const it of items){const e=m.get(it.key)||{}; e[it.mode]=it.c; m.set(it.key,e)}
+  const A={s:0,w:0},B={s:0,w:0}; let n=0;
+  for(const e of m.values())if(e[aMode]&&e[bMode]){n++;
+    A.s+=e[aMode].s;A.w+=e[aMode].w;B.s+=e[bMode].s;B.w+=e[bMode].w}
+  return {n,A,B};
+}
+function labelId(id){
+  if(id.startsWith("ph|"))return esc(id.slice(3));
+  const p=id.split("|");
+  if(id.startsWith("w:")){const w=WI[p[0].slice(2)],sn=w&&w.senses[+p[1]];
+    return `<b lang="es">${esc(p[0].slice(2))}</b> &mdash; ${esc(sn?sn.g:"sense "+p[1])}`}
+  const t=TN[p[1]];
+  return `<b lang="es">${esc(p[0])}</b> &middot; ${esc(t?t.n:p[1])} &middot; ${esc(persons(p[1])[+p[2]]||p[2])}`;
+}
+function choseLabel(id,chose){
+  if(id.startsWith("w:")){const w=WI[id.split("|")[0].slice(2)],sn=w&&w.senses[+chose];
+    return esc(sn?sn.g:"sense "+chose)}
+  const p=chose.split("|"),t=TN[p[1]];
+  return `<b lang="es">${esc(p[0])}</b> &middot; ${esc(t?t.n:p[1])} &middot; ${esc(persons(p[1])[+p[2]]||p[2])}`;
+}
+function confusions(){
+  const out=[];
+  for(const id in SRS){const c=SRS[id]; if(!c||!c.c)continue;
+    for(const chose in c.c)out.push({n:c.c[chose],id,chose,mode:MODEN[id.split("|").pop()]||""})}
+  return out.sort((a,b)=>b.n-a.n);
+}
+/* Solid by the box but slow by the clock: known, yet still being reconstructed rather than
+   reached for. Judged against that mode's OWN median, because the audio modes include
+   playback time and would otherwise all look slow. */
+function slowButRight(items){
+  const pool={};
+  for(const it of items)if(it.c.t)for(const x of it.c.t)(pool[it.mode]=pool[it.mode]||[]).push(x);
+  const ref={}; for(const m in pool)ref[m]=med(pool[m]);
+  const out=[];
+  for(const it of items){
+    if(!it.c.t||it.c.t.length<2||it.c.b<3)continue;
+    const m=med(it.c.t),r=ref[it.mode]||0;
+    if(r&&m>r*1.6)out.push({id:it.id,ms:m,ref:r,mode:it.mode});
+  }
+  return out.sort((a,b)=>b.ms-a.ms);
+}
+
+function accTable(rows,head){
+  if(!rows.length)return "";
+  const rep=rows.filter(r=>r.s>=MIN_N);                 // a 2-attempt bucket is not "your worst"
+  const worst=rep.length?Math.min(...rep.map(r=>r.p)):-1;
+  return `<table class="g"><tr><th>${head}</th><th>Attempts</th><th>Right</th><th>Solid</th><th></th></tr>`
+    +rows.map(r=>`<tr><td>${r.label}</td><td>${r.s}</td><td>${r.s>=MIN_N?r.p+"%":`<span class="note">&mdash;</span>`}</td>`
+      +`<td>${r.solid}/${r.n}</td>`
+      +`<td>${r.s>=MIN_N?`<span class="bar${r.p===worst?" lo":""}" style="width:${Math.max(1,r.p)}px"></span>`:""}</td></tr>`).join("")
+    +`</table>`;
+}
+
+function diagnose(V,W){
+  const out=[];
+  // --- tense spread
+  const tb=[...bucket(V,it=>it.k)].filter(([k,b])=>b.s>=MIN_N&&TN[k])
+    .sort((a,b)=>pct(a[1].s,a[1].w)-pct(b[1].s,b[1].w));
+  if(tb.length>=2){
+    const [wk,wb]=tb[0],[sk,sb]=tb[tb.length-1],d=pct(sb.s,sb.w)-pct(wb.s,wb.w);
+    if(d>=12)out.push(`Your weakest tense is the <b>${esc(TN[wk].n.toLowerCase())}</b> &mdash; ${pct(wb.s,wb.w)}% over ${wb.s} attempts, against ${pct(sb.s,sb.w)}% on the ${esc(TN[sk].n.toLowerCase())}. A ${d}-point spread across ${wb.n} different forms points at the tense rather than at particular verbs.`);
+  }
+  // --- person spread (5-person tenses only: cmd/neg have a different person set)
+  const pb=[...bucket(V.filter(it=>it.k!=="cmd"&&it.k!=="neg"),it=>it.i)].filter(([,b])=>b.s>=MIN_N)
+    .sort((a,b)=>pct(a[1].s,a[1].w)-pct(b[1].s,b[1].w));
+  if(pb.length>=3){
+    const [wi,wb]=pb[0],d=pct(pb[pb.length-1][1].s,pb[pb.length-1][1].w)-pct(wb.s,wb.w);
+    if(d>=12)out.push(`<b>${esc(P5[wi])}</b> is your weakest person at ${pct(wb.s,wb.w)}%, ${d} points below your best. Worth drilling as a row rather than a column.`);
+  }
+  // --- the headline: recognising is not producing
+  const vp=paired(V,"recog","prod");
+  if(vp.n>=MIN_N){
+    const r=pct(vp.A.s,vp.A.w),p=pct(vp.B.s,vp.B.w);
+    if(r-p>=15)out.push(`On the ${vp.n} forms you have drilled <i>both</i> ways, you recognise ${r}% and produce ${p}%. <b>You can read these and not yet say them</b> &mdash; a ${r-p}-point gap on identical material, so it is production that is behind, not knowledge.`);
+    else if(p-r>=15)out.push(`Unusually, you produce these ${vp.n} forms better than you recognise them (${p}% vs ${r}%). That normally means the Recognise distractors are catching you rather than the forms being unknown.`);
+    else out.push(`Recognising and producing are level on the ${vp.n} forms drilled both ways (${r}% vs ${p}%), which is the healthy pattern.`);
+  }
+  // --- words: meaning vs use
+  const wp=paired(W,"sense","cloze");
+  if(wp.n>=MIN_N){
+    const g=pct(wp.A.s,wp.A.w),u=pct(wp.B.s,wp.B.w);
+    if(g-u>=15)out.push(`Across ${wp.n} word senses drilled both ways you pick the right meaning ${g}% of the time but can only use it in a sentence ${u}% of the time. <b>You know what these words mean and cannot yet deploy them</b> &mdash; which is a gap that reading more will not close.`);
+    else if(u-g>=15)out.push(`You can use these ${wp.n} senses (${u}%) better than you can name them apart (${g}%). Fine for speaking; it means the rival senses are still blurred.`);
+  }
+  // --- by mode, flagging the laggard
+  const mb=[...bucket([...V,...W],it=>it.mode)].filter(([m,b])=>b.s>=MIN_N&&MODEN[m]);
+  if(mb.length>=2){
+    const srt=[...mb].sort((a,b)=>pct(a[1].s,a[1].w)-pct(b[1].s,b[1].w));
+    const lag=srt[0];
+    if(pct(srt[srt.length-1][1].s,srt[srt.length-1][1].w)-pct(lag[1].s,lag[1].w)>=15)
+      out.push(`<b>${esc(MODEN[lag[0]])}</b> is your weakest drill at ${pct(lag[1].s,lag[1].w)}%. ${lag[0]==="cloze"?"Gap-fill is the use test, so this is the one that matters most for speaking.":lag[0]==="prod"?"Produce is the hardest by design; some gap here is normal.":""}`);
+  }
+  return out;
+}
+
+function progDigest(){
+  const {verbs:V,words:W}=progRows();
+  const all=Object.keys(SRS).length;
+  const att=Object.values(SRS).reduce((a,c)=>a+(c.s||0),0);
+  const wr=Object.values(SRS).reduce((a,c)=>a+(c.w||0),0);
+  const L=[`Spanish in the Present - progress digest, ${ymd(new Date())}`,
+    `${all} items practised, ${att} attempts, ${pct(att,wr)}% right overall`,""];
+  const strip=t=>t.replace(/<[^>]+>/g,"").replace(/&mdash;/g,"-").replace(/&middot;/g,"-").replace(/&[a-z]+;/g,"");
+  for(const d of diagnose(V,W))L.push("* "+strip(d));
+  L.push("","By tense:");
+  for(const [k,b] of [...bucket(V,it=>it.k)].sort((a,b)=>pct(a[1].s,a[1].w)-pct(b[1].s,b[1].w)))
+    if(TN[k])L.push(`  ${TN[k].n.padEnd(22)} ${String(b.s).padStart(5)} att  ${String(pct(b.s,b.w)).padStart(3)}%`);
+  L.push("","By drill:");
+  for(const [m,b] of bucket([...V,...W],it=>it.mode))
+    if(MODEN[m])L.push(`  ${MODEN[m].padEnd(22)} ${String(b.s).padStart(5)} att  ${String(pct(b.s,b.w)).padStart(3)}%  median ${b.t.length?secs(med(b.t)):"n/a"}`);
+  const cf=confusions().slice(0,10);
+  if(cf.length){L.push("","Confused for one another:");
+    for(const c of cf)L.push(`  ${c.n}x  chose "${strip(choseLabel(c.id,c.chose))}" where it was "${strip(labelId(c.id))}"`)}
+  return L.join("\n");
+}
+
+function renderProgress(){
+  const {verbs:V,words:W,other:O}=progRows();
+  const all=Object.entries(SRS).filter(([,c])=>c&&c.s), now=Date.now();
+  const el=$("#prog"); if(!el)return;
+  if(!all.length){
+    el.innerHTML=`<p class="fb">Nothing practised yet. Do a few rounds in <a href="#drill">Drills</a>
+      and this page will tell you what is actually going wrong, not just how many you got right.</p>`;
+    return;
+  }
+  const att=all.reduce((a,[,c])=>a+c.s,0), wr=all.reduce((a,[,c])=>a+c.w,0);
+  const solid=all.filter(([,c])=>c.b>=4).length, due=all.filter(([,c])=>c.d<=now&&c.b<4).length;
+  const days=store.get("days",[]);
+  let streak=0;{let d=new Date();for(;;){if(days.includes(ymd(d))){streak++;d.setDate(d.getDate()-1)}else break}}
+
+  let h=`<ul class="ptiles">
+    <li><b>${all.length}</b><span>items practised</span></li>
+    <li><b>${att}</b><span>attempts</span></li>
+    <li><b>${pct(att,wr)}%</b><span>right overall</span></li>
+    <li><b>${solid}</b><span>solid</span></li>
+    <li><b>${due}</b><span>due now</span></li>
+    <li><b>${streak}</b><span>day streak</span></li>
+  </ul>`;
+
+  // last 28 days
+  const strip=[]; for(let i=27;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);
+    strip.push(`<i class="${days.includes(ymd(d))?"on":""}" title="${ymd(d)}"></i>`)}
+  h+=`<h3 class="psec">Last 28 days</h3><div class="strip">${strip.join("")}</div>`;
+
+  // the findings
+  const found=diagnose(V,W);
+  h+=`<h3 class="psec">What this says</h3>`;
+  h+=found.length?found.map(f=>`<p class="pfind">${f}</p>`).join("")
+    :`<p class="pfind flat note">Not enough yet to say anything that would not be noise. Each
+       comparison needs about ${MIN_N} attempts in a bucket before it is reported.</p>`;
+
+  // tables
+  const tr=[...bucket(V,it=>it.k)].filter(([k])=>TN[k])
+    .map(([k,b])=>({label:esc(TN[k].n),s:b.s,p:pct(b.s,b.w),solid:b.solid,n:b.n}))
+    .sort((a,b)=>a.p-b.p);
+  if(tr.length)h+=`<h3 class="psec">Verbs by tense</h3>`+accTable(tr,"Tense");
+
+  const pr=[...bucket(V.filter(it=>it.k!=="cmd"&&it.k!=="neg"),it=>it.i)]
+    .map(([i,b])=>({label:esc(P5[i]||i),s:b.s,p:pct(b.s,b.w),solid:b.solid,n:b.n}))
+    .sort((a,b)=>a.p-b.p);
+  if(pr.length)h+=`<h3 class="psec">Verbs by person</h3>`
+    +`<p class="note">Commands excluded &mdash; they use a different set of persons.</p>`+accTable(pr,"Person");
+
+  const mr=[...bucket([...V,...W],it=>it.mode)].filter(([m])=>MODEN[m])
+    .map(([m,b])=>({label:esc(MODEN[m])+(b.t.length?` <span class="note">median ${secs(med(b.t))}</span>`:""),
+                    s:b.s,p:pct(b.s,b.w),solid:b.solid,n:b.n}))
+    .sort((a,b)=>a.p-b.p);
+  if(mr.length)h+=`<h3 class="psec">By drill</h3>`+accTable(mr,"Drill");
+
+  // confusions
+  const cf=confusions();
+  h+=`<h3 class="psec">What you confuse</h3>`;
+  h+=cf.length?`<table class="g"><tr><th>Times</th><th>You chose</th><th>It was</th><th>Drill</th></tr>`
+      +cf.slice(0,15).map(c=>`<tr><td>${c.n}</td><td>${choseLabel(c.id,c.chose)}</td><td>${labelId(c.id)}</td><td class="note">${esc(c.mode)}</td></tr>`).join("")+`</table>`
+    :`<p class="note">Nothing yet. The wrong answer you pick has only been recorded since
+       5 December 2026 &mdash; before that a miss was stored as a bare right/wrong, so there is
+       nothing to recover from earlier sessions. It fills in from here.</p>`;
+
+  // slow but right
+  const sl=slowButRight([...V,...W]);
+  if(sl.length){
+    h+=`<h3 class="psec">Right, but slow</h3>`
+      +`<p class="note">Solid in the box, yet well above the median for that drill &mdash; being
+         reconstructed each time rather than known. Times are compared within a drill, since the
+         audio modes include playback.</p>`
+      +`<table class="g"><tr><th>Item</th><th>Yours</th><th>Median</th><th>Drill</th></tr>`
+      +sl.slice(0,12).map(r=>`<tr><td>${labelId(r.id)}</td><td>${secs(r.ms)}</td><td class="note">${secs(r.ref)}</td><td class="note">${esc(MODEN[r.mode]||r.mode)}</td></tr>`).join("")
+      +`</table>`;
+  }
+
+  // hardest
+  const hard=all.filter(([,c])=>c.w>0).sort((a,b)=>(b[1].w-a[1].w)||(a[1].b-b[1].b)).slice(0,15);
+  if(hard.length)h+=`<h3 class="psec">Hardest so far</h3>`
+    +`<table class="g"><tr><th>Item</th><th>Missed</th><th>Seen</th><th>Box</th></tr>`
+    +hard.map(([id,c])=>`<tr><td>${labelId(id)}</td><td>${c.w}</td><td>${c.s}</td><td>${c.b}/6</td></tr>`).join("")
+    +`</table>`;
+
+  h+=`<h3 class="psec">Take it somewhere else</h3>
+    <div class="go">
+      <button class="btn" type="button" id="pg-copy">Copy as text</button>
+      <button class="btn" type="button" id="pg-exp">Export the file</button>
+    </div>
+    <p class="note" id="pg-msg">The text digest is for pasting into a conversation. The file is the
+      full record, and the one to send if someone else wants to merge it into theirs.</p>`;
+
+  el.innerHTML=h;
+  $("#pg-copy").onclick=()=>{
+    const t=progDigest();
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject())
+      .then(()=>{$("#pg-msg").textContent="Copied the digest to the clipboard."})
+      .catch(()=>{$("#pg-msg").textContent="Couldn't reach the clipboard here \u2014 use Export instead."});
+  };
+  $("#pg-exp").onclick=exportProgress;
 }
 
 /* ---------- phrases ---------- */
@@ -1588,7 +1889,7 @@ if("speechSynthesis" in window){
   speechSynthesis.onvoiceschanged=()=>{VOICE=pickVoice();syncAudioUI()};   // Chrome loads these late
 }
 fetch("words.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
-  WORDS=d; initWords();
+  WORDS=d; d.forEach(w=>WI[w.w]=w); initWords();
 }).catch(err=>{
   // The word list is additive: a failure here must not take the verb drills with it.
   $("#wordlist").innerHTML=`<p class="fb"><span class="no">The word list didn't load (${esc(err.message)}).</span> Open this page from a web server rather than straight from a file.</p>`;

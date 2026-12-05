@@ -105,9 +105,42 @@ that do not suit a product, which is the same problem `verbs.json` already has.
   resolved. Keys 1-4 work, as in Recognize.
 - Word SRS ids are namespaced `w:<word>|<sense>|<mode>` so they can never collide with a verb id
   (`<inf>|<tense>|<person>|<mode>`), and so the "my weak spots" verb filter ignores them.
+- **Progress:** `#progress`. The diagnosis, not the score. Everything on it is aggregation over
+  records the SRS already kept, because tense, person and mode are all *in the item key* — so they
+  can be aggregated out. Reports: weakest tense, weakest person (commands excluded, they use a
+  different person set), accuracy and median time per drill, the hardest items, and two paired
+  comparisons computed **on the same items only** — Recognise vs Produce for verbs, Which-use vs
+  Gap-fill for words. Comparing all attempts in one mode against all in another would confound the
+  gap with whichever mode happened to be drilled on easier material. A bucket under `MIN_N` (8)
+  attempts is shown as `—` rather than as a number, and `diagnose()` says nothing about it.
+  "Copy as text" puts a plain-text digest on the clipboard, for pasting into a conversation.
 - **Phrases:** `PHRASES` array in the script (~65 phrases in 6 groups, including property/negotiation vocabulary) plus flashcards on the same SRS.
 - **Audio:** browser `speechSynthesis`, no hosted files. `pickVoice()` prefers a Latin American voice (es-MX, es-US, es-419, …) and falls back to anything that isn't es-ES. If no Spanish voice exists the two audio options hide themselves. Recognize can play the form and, with "Listen only", hide the text until you answer — `R` replays, "Slower" plays at rate 0.6. Produce speaks the correct answer after you check. Verb-card forms and phrases are tap-to-hear.
+- **SRS record:** `{b, d, s, w}` — Leitner box, due time, times seen, times wrong — plus two
+  fields added 2026-12-05 for the Mac study phase:
+  - `t` — the last 5 response times, ms rounded to 100. The box says whether you get it right;
+    this says whether you get it right *yet*. Only ever compared **within** a drill, because the
+    audio modes include playback time. One clock, set in `next()`, so all four modes measure the
+    same interval.
+  - `c` — a tally of **what was chosen when wrong**, for the two choice modes. `grade(id, ok)` took
+    a boolean, so the confusion pair — the actual finding — was being thrown away.
+  Both ride through Export/Import untouched, because the merge replaces whole records. Recorded
+  from the first session deliberately: data not captured cannot be recovered later.
 - **Storage:** `localStorage` keys `esp.srs`, `esp.best`, `esp.days`, `esp.audio`, `esp.listen`, all in try/catch. Progress is per browser and does not sync. **Export / Import** on the drill page writes and reads `{app, version, exported, data:{srs,best,days}}`; import *merges* (per item, the copy with the higher `s` wins) and never replaces, so it is safe to import a file from another device. `esp.days` is capped at 400 entries.
+
+### Running it on a Mac, with nothing hosted
+`Study on this Mac.command` is double-clickable: it serves the folder on `127.0.0.1` at the first
+free port from 8777, waits for the port to actually answer rather than guessing with `sleep`, and
+opens the browser. Close the window to stop it.
+
+It is a local **server** rather than just opening `index.html` for two reasons, and the second is
+the one that matters:
+1. The page loads `verbs.json` and `words.json` with `fetch`, which a `file://` page may not do.
+2. `localStorage` on `file://` is treated inconsistently across Safari and Chrome, and all
+   `file://` pages may share one bucket. The entire practice record lives in `localStorage`;
+   `http://localhost` is an ordinary origin, where it persists per-browser and reliably.
+
+Nothing is uploaded, there is no account, and binding to `127.0.0.1` keeps it off the network.
 
 ### Installing it on a phone
 `manifest.webmanifest`, three PNG icons and `sw.js` make the site installable from Safari or

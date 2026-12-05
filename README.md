@@ -15,16 +15,45 @@ It is a static site, so it needs no build step and no server code.
 | `words.json` | 54 common words and their 90 uses, with an example sentence for each. Hand-authored |
 | `tools/words_list.py` | The word data — add words here. `WORDS` is the list; `PLAIN` holds everyday rewordings of the examples that are about land and paperwork |
 | `tools/build_words.py` | Validates and regenerates `words.json` (`python3 tools/build_words.py`) |
+| `Study on this Mac.command` | Double-click to study on a Mac: serves the folder on localhost and opens the browser. Nothing is hosted and nothing leaves the machine |
 | `requirements.txt` | Pins verbecc 2.1.0 — the version that reproduces the committed `verbs.json` byte for byte |
 
 ## Run it locally
 
-The page loads `verbs.json` with `fetch`, so open it through a local server, not by double-clicking:
+**On a Mac, double-click `Study on this Mac.command`.** It serves the folder on `127.0.0.1`,
+waits for the port to answer, and opens the browser. Close the window to stop it.
+
+Anywhere else:
 
 ```
 python3 -m http.server 8000
 # then open http://localhost:8000
 ```
+
+It has to go through a server rather than opening `index.html` directly, for two reasons:
+
+1. the page loads `verbs.json` and `words.json` with `fetch`, which a `file://` page may not do;
+2. **`localStorage` on `file://` is unreliable** — Safari and Chrome treat the origin differently
+   and may share one bucket across all local files. Your whole practice record lives there, so
+   this is the reason that matters. `http://localhost` is an ordinary origin and persists properly.
+
+Nothing is uploaded and there is no account; binding to `127.0.0.1` keeps it off the network.
+
+## Seeing what is actually going wrong
+
+The **Progress** tab is the diagnosis rather than the score. It reports your weakest tense and
+person, accuracy and median answer time per drill, what you confuse with what, items you get
+right but slowly, and two comparisons made **on the same items only**:
+
+- **Recognise vs Produce** — a large gap means you can read these forms and not yet say them.
+- **Which use vs Gap-fill** — a large gap means you know what the word means and cannot deploy it.
+
+Those two are the useful ones, and they fall out of the item key (`<inf>|<tense>|<person>|<mode>`
+and `w:<word>|<sense>|<mode>`) without storing anything new. A bucket with fewer than 8 attempts is
+shown as `—` rather than as a number.
+
+Progress is per browser. To compare with someone else, they **Export the file** and you **Import**
+it — the merge keeps whichever copy has seen an item more often, so importing is always safe.
 
 ## Publish with GitHub Pages
 
